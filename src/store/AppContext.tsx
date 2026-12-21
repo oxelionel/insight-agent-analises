@@ -3,7 +3,8 @@ import type { Activity, AppData, Company, Competitor, Manifestation, Opportunity
 import { createDemoData } from '../data/seed';
 import { storage } from '../services/storage';
 import { activeProvider } from '../services/aiProvider';
-import { computeStats, type Stats } from '../services/analysisEngine';
+import { classifyPriority, computeStats, type Stats } from '../services/analysisEngine';
+import type { ImportRow } from '../services/importService';
 import { buildPlanFromSolution } from '../services/solutionEngine';
 import { getDefinition } from '../data/knowledgeBase';
 import { PLAYBOOKS } from '../services/playbooks';
@@ -17,6 +18,8 @@ interface AppContextValue {
   stats: Stats;
   updateCompany: (c: Company) => void;
   addManifestation: (m: NewManifestation) => Manifestation;
+  /** Importa várias manifestações (planilha/print), classifica, marca como analisadas e devolve os problemas agrupados. */
+  importManifestations: (rows: ImportRow[], originLabel: string) => { added: number; problems: Problem[]; newProblems: string[] };
   updateManifestation: (id: string, patch: Partial<Manifestation>) => void;
   deleteManifestation: (id: string) => void;
   runAnalysis: () => { analyzed: number; newProblems: string[] };
@@ -128,6 +131,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
         activities: [makeActivity('manifestacao_cadastrada', `Manifestação cadastrada (${m.source.replace('_', ' ')}): “${m.content.slice(0, 70)}${m.content.length > 70 ? '…' : ''}”`), ...d.activities],
       }));
       return m;
+    },
+
+    importManifestations: (rows, originLabel) => {
+      const d0 = dataRef.current;
+      const companyName = d0.company.name;
+      const before = activeProvider.detectProblems(d0.manifestations, companyName);
+      const added: Manifestation[] = rows.map((r) => {
+        const company = r.company?.trim() || companyName;
+        const classified = activeProvider.classify({ content: r.content, source: r.source, company }, companyName);
+        // Nota da avaliação (1-5) é um sinal forte: 1-2 = negativo, 4-5 = positivo
+        const sentiment = r.rating !== undefined && r.rating <= 2 ? 'negativo' : r.rating !== undefined && r.rating >= 4 ? 'positivo' : classified.sentiment;
+        const type = sentiment !== classified.sentiment && company === companyName
+          ? sentiment === 'negativo' ? 'reclamacao' as const : 'elogio' as const
+          : classified.type;
+        return {
+          id: uid('m'),
+          source: r.source,
+          author: r.author,
+          date: r.date,
+          content: r.content,
+          company,
+          category: classified.category,
+          sentiment,
+          type,
+          priority: classifyPriority(r.content, sentiment, r.rating),
+          link: r.link,
+          status: 'analisada' as const,
+          demo: false,
+        };
+      });
+      const nextManifestations = [...added, ...d0.manifestations];
+      const after = activeProvider.detectProblems(nextManifestations, companyName);
+      const newProblems = after.filter((p) => !before.some((b) => b.id === p.id)).map((p) => p.name);
+      const ts = nowISO();
+      const acts: Activity[] = [
+        { ...makeActivity('analise_executada', `Importação (${originLabel}): ${added.length} manifestação(ões) entraram, foram classificadas e agrupadas em ${after.length} problema(s).`, 'sucesso', 'Insight Agent'), timestamp: ts },
+        ...newProblems.map((n) => ({ ...makeActivity('problema_identificado', `Novo problema identificado na importação: ${n}.`, 'alerta', 'Insight Agent'), timestamp: ts })),
+      ];
+      setData((d) => ({ ...d, manifestations: nextManifestations, lastAnalysisAt: ts, activities: [...acts.reverse(), ...d.activities] }));
+      return { added: added.length, problems: after, newProblems };
     },
 
     updateManifestation: (id, patch) =>

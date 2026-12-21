@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { LuPlus, LuBrainCircuit, LuPencil, LuTrash2, LuSearch, LuFilterX, LuLink } from 'react-icons/lu';
+import { LuPlus, LuBrainCircuit, LuPencil, LuTrash2, LuSearch, LuFilterX, LuLink, LuKeyboard, LuFileSpreadsheet, LuScanText } from 'react-icons/lu';
 import { useApp } from '../store/AppContext';
 import { useToast } from '../store/ToastContext';
 import { Badge, Button, Card, ConfirmDialog, DemoTag, EmptyState, IconButton, PageHeader } from '../components/ui/primitives';
 import { Input, Select } from '../components/ui/fields';
 import { SentimentBadge, SourceBadge, type PageProps } from '../components/domain';
 import { ManifestationForm } from '../components/ManifestationForm';
+import { ImportSpreadsheetModal } from '../components/ImportSpreadsheetModal';
+import { OcrImportModal } from '../components/OcrImportModal';
 import { AnalysisRunner } from '../components/AnalysisRunner';
 import { CATEGORIES, MANIFESTATION_TYPES, PRIORITIES, SENTIMENTS, SOURCES } from '../data/catalog';
 import type { Manifestation, SourceKey } from '../types';
@@ -19,6 +21,8 @@ export default function Monitoring({ params }: PageProps) {
   const empty: Filters = { q: '', source: '', from: '', to: '', category: '', sentiment: '', priority: '', status: '', type: '' };
   const [f, setF] = useState<Filters>({ ...empty, q: params.q ?? '', type: params.tipo ?? '' });
   const [formOpen, setFormOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [ocrOpen, setOcrOpen] = useState(false);
   const [editing, setEditing] = useState<Manifestation | null>(null);
   const [toDelete, setToDelete] = useState<Manifestation | null>(null);
   const [running, setRunning] = useState(false);
@@ -52,7 +56,7 @@ export default function Monitoring({ params }: PageProps) {
       <PageHeader
         eyebrow="Escutar"
         title="Monitoramento de mercado"
-        description="Central de manifestações: reclamações, sugestões, avaliações, notícias e informações de concorrentes. Nesta versão, as fontes são categorias demonstrativas — não há coleta automática nem acesso real às plataformas."
+        description="Central de manifestações: reclamações, sugestões, avaliações, notícias e informações de concorrentes. As reclamações entram digitando, por planilha ou por print/foto — a conexão automática com Google, Instagram, Reclame Aqui e TikTok depende de autorização de cada plataforma e ainda não está ligada."
         actions={
           <>
             <Button variant="secondary" icon={LuPlus} onClick={() => { setEditing(null); setFormOpen(true); }}>Adicionar manifestação</Button>
@@ -63,8 +67,44 @@ export default function Monitoring({ params }: PageProps) {
         }
       />
 
+      {/* Três jeitos de adicionar reclamações */}
+      <div className="mb-5 grid gap-3 md:grid-cols-3">
+        {[
+          {
+            icon: LuKeyboard,
+            title: '1. Digitar',
+            text: 'Escreva ou cole uma reclamação/comentário de cada vez.',
+            button: 'Adicionar digitando',
+            onClick: () => { setEditing(null); setFormOpen(true); },
+          },
+          {
+            icon: LuFileSpreadsheet,
+            title: '2. Importar planilha',
+            text: 'Suba um CSV ou XLSX com várias reclamações de uma vez. Eu classifico, tiro as repetidas e agrupo as parecidas.',
+            button: 'Importar planilha',
+            onClick: () => setSheetOpen(true),
+          },
+          {
+            icon: LuScanText,
+            title: '3. Print ou foto',
+            text: 'Envie o print da reclamação que eu leio o texto da imagem. Você confere antes de salvar.',
+            button: 'Adicionar por print/foto',
+            onClick: () => setOcrOpen(true),
+          },
+        ].map((c) => (
+          <div key={c.title} className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <span className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><c.icon className="h-4 w-4" /></span>
+              {c.title}
+            </span>
+            <p className="mt-2 flex-1 text-xs leading-relaxed text-slate-500">{c.text}</p>
+            <Button size="sm" variant="secondary" className="mt-3 self-start" onClick={c.onClick}>{c.button}</Button>
+          </div>
+        ))}
+      </div>
+
       {/* Fontes */}
-      <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-11">
+      <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-12">
         {(Object.keys(SOURCES) as SourceKey[]).map((k) => {
           const on = f.source === k;
           return (
@@ -160,6 +200,8 @@ export default function Monitoring({ params }: PageProps) {
       </Card>
 
       <ManifestationForm open={formOpen} onClose={() => setFormOpen(false)} editing={editing} />
+      <ImportSpreadsheetModal open={sheetOpen} onClose={() => setSheetOpen(false)} />
+      <OcrImportModal open={ocrOpen} onClose={() => setOcrOpen(false)} />
       <AnalysisRunner open={running} onClose={() => setRunning(false)} />
       <ConfirmDialog
         open={!!toDelete}

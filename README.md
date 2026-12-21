@@ -4,7 +4,16 @@
 
 Plataforma de inteligência estratégica que transforma reclamações, sugestões, avaliações, notícias e informações sobre concorrentes em **oportunidades de melhoria, soluções e planos de implementação** — com autorização humana antes de qualquer execução.
 
-**MVP 1.0 — versão demonstrativa para apresentação acadêmica.** Todos os dados são fictícios e não há integrações externas ativas.
+**Versão 1.1 — demonstração funcional.** Os dados de exemplo são fictícios, mas as entradas são reais: dá para importar planilha, mandar print/foto e digitar reclamações, e o sistema classifica e agrupa. A conexão automática com Google, Instagram, Reclame Aqui e TikTok ainda depende de autorização de cada plataforma (ver Limitações).
+
+## Para quem está avaliando este projeto
+
+- **O que é:** uma plataforma demonstrativa que transforma reclamações e feedbacks de clientes em oportunidades de melhoria, soluções e planos de ação — sempre com aprovação humana antes de executar qualquer coisa.
+- **Problema que resolve:** empresas recebem críticas e sugestões espalhadas por vários canais e quase nunca transformam isso em decisão. Aqui, esse caminho inteiro fica visível numa tela só.
+- **Como testar em 1 minuto:** abra a demonstração, vá em *Monitoramento* e importe o arquivo `docs/exemplo-reclamacoes.csv` (ou mande um print de uma reclamação, ou digite uma). O sistema classifica, tira as repetidas e agrupa as parecidas em problemas com sugestão de melhoria — depois é só seguir para oportunidade, solução e plano.
+- **Demonstração no ar:** [COLAR LINK AQUI]
+- **Vídeo de apresentação:** [COLAR LINK AQUI]
+- **Transparência:** os dados de exemplo são fictícios e a análise usa regras e palavras-chave locais (sem IA externa). A coleta automática nas plataformas ainda não está ligada porque cada uma exige autorização própria (Google aprova o projeto, Meta revisa o aplicativo, Reclame Aqui cobra pela API, TikTok não tem API oficial de comentários) — o servidor "vigia" que fará as rondas já existe em `server/`, com o estado honesto de cada fonte. O que este projeto prova é a construção do produto: interface, importação real, leitura de print, regras de negócio, testes automatizados e exportação de relatórios/apresentações.
 
 ![Visão geral](docs/screenshots/01-dashboard.png)
 
@@ -74,6 +83,20 @@ O agente recomenda e planeja, mas **não executa nada sem autorização**:
 
 O botão **Aprovar** só é liberado após marcar *“Confirmo que revisei a proposta e autorizo sua execução demonstrativa.”* A execução é **simulada** e isso fica explícito na interface.
 
+## Como as reclamações entram
+
+Na tela **Monitoramento** há três caminhos, todos funcionando:
+
+1. **Digitar** — escrever ou colar uma reclamação/comentário de cada vez, com classificação automática.
+2. **Importar planilha (CSV/XLSX)** — subir as reclamações que a empresa já tem exportadas. O sistema reconhece colunas em português/inglês (texto, data, fonte, autor, nota, empresa), mostra uma **prévia** (quantas entram, quantas são duplicadas e quais linhas são ignoradas e por quê), classifica tudo, tira as repetidas e **agrupa as parecidas** em problemas com sugestão de melhoria. Há modelo para baixar na própria tela e um arquivo de exemplo em `docs/exemplo-reclamacoes.csv`.
+3. **Print ou foto** — enviar um ou vários prints (Instagram, Google, Reclame Aqui, TikTok, WhatsApp...). O texto é lido da imagem **no próprio navegador** (OCR em português, sem enviar a imagem para servidor nenhum), a pessoa **confere e corrige** antes de salvar, escolhe de onde veio, e aí classifica e agrupa junto com as demais.
+
+![Tela de Monitoramento](docs/screenshots/03-monitoramento.png)
+
+### O vigia (servidor em `server/`)
+
+Além do aplicativo no navegador, há um servidor mínimo em Node com banco SQLite: guarda as manifestações, importa planilha/texto pelos mesmos caminhos (dedupe → classificação → agrupamento → alerta de problema novo/grave) e faz **rondas periódicas** perguntando a cada fonte ligada se chegou reclamação nova. Hoje nenhuma fonte real está ligada — cada conector declara o que falta para ligar (aprovação do Google, autorização + revisão da Meta, API paga do Reclame Aqui; TikTok sem API oficial de comentários) e uma fonte simulada, marcada como demonstração, permite testar as rondas. Detalhes e como rodar: [`server/README.md`](server/README.md).
+
 ## Como executar localmente
 
 Pré-requisito: **Node.js 20+**.
@@ -82,6 +105,8 @@ Pré-requisito: **Node.js 20+**.
 npm install
 npm run dev        # abre em http://localhost:5173
 ```
+
+Testes: `npm run typecheck`, `npm run test:e2e` (fluxo completo), `npm run test:e2e:import` (planilha + print) e `npm run test:server` (vigia). O vigia sobe com `npm run server` (Node 22.5+; ver `server/README.md`).
 
 Build de produção:
 
@@ -96,7 +121,7 @@ npm run preview
 npm run build:offline
 ```
 
-Gera `dist-offline/insight-agent.html`, um arquivo único que abre com **duplo clique** no navegador — útil como plano B no dia da apresentação, sem internet nem terminal.
+Gera `dist-offline/insight-agent.html`, um arquivo único que abre com **duplo clique** no navegador — útil como plano B no dia da apresentação, sem internet nem terminal. Atenção: importação por planilha e leitura de print precisam da versão normal (`npm run dev`, `npm run preview` ou a demonstração no ar), porque carregam bibliotecas separadas.
 
 ## Roteiro de demonstração (10 minutos)
 
@@ -199,10 +224,10 @@ Todos os registros são identificados como demonstrativos. Nenhuma avaliação, 
 
 ## Limitações do MVP
 
-- **Sem integrações reais**: não há conexão com Reclame Aqui, Instagram, Facebook, Google, YouTube, lojas de aplicativos ou portais de notícias. As fontes são categorias demonstrativas e nenhum dado é coletado automaticamente (sem scraping).
+- **Sem coleta automática nas plataformas (ainda)**: Google exige aprovação do projeto e autorização da empresa dona do perfil; Instagram/Facebook exigem autorização da conta profissional e, para atender terceiros, revisão da Meta; a API do Reclame Aqui é paga por empresa; o TikTok não oferece API oficial de comentários. Por isso nada é raspado por fora das regras (sem scraping): hoje as reclamações entram por planilha, print/foto ou digitação, e o vigia em `server/` já faz as rondas esperando essas autorizações.
 - **Sem modelo de IA externo**: a análise usa regras e base de conhecimento locais. Textos muito diferentes dos padrões conhecidos podem não ser agrupados.
 - **Execução simulada**: “executar melhoria” apenas atualiza status e histórico; nada é alterado em sistemas externos, nenhuma mensagem é enviada e nada é publicado.
-- **Persistência local**: os dados ficam no navegador (localStorage); não há usuários, login nem banco de dados.
+- **Persistência**: no aplicativo, os dados ficam no navegador (localStorage); o vigia em `server/` já guarda em SQLite, mas ainda não há usuários, login nem separação por empresa, e ele precisa de hospedagem 24h para acompanhar críticas novas sozinho.
 - **PDF** depende do diálogo de impressão do navegador (“Salvar como PDF”).
 - Valores financeiros, notas de concorrentes e indicadores são estimativas demonstrativas.
 
@@ -210,10 +235,10 @@ Todos os registros são identificados como demonstrativos. Nenhuma avaliação, 
 
 O MVP demonstra o conceito. Integrações externas e execução real fazem parte de versões futuras:
 
-1. **Back-end e banco de dados** (API REST, multiempresa, autenticação e perfis de aprovação).
-2. **Conectores de fontes** autorizados: APIs oficiais de redes sociais, plataformas de reputação, Google Business Profile, lojas de aplicativos, agregadores de notícias, CRM/helpdesk.
+1. **Empresa piloto + hospedagem 24h** do vigia, com login, separação por empresa e política de privacidade (LGPD).
+2. **Conectores de fontes** autorizados, nesta ordem: Google Business Profile (aprovação do projeto + empresa piloto), Instagram/Facebook (autorização + revisão da Meta), Reclame Aqui (API paga), CRM/helpdesk. TikTok só quando houver API oficial de comentários.
 3. **Modelos de IA**: classificação semântica com LLM, agrupamento por *embeddings*, redação assistida de soluções e relatórios — implementando `AnalysisProvider`.
-4. **Alertas** em tempo real para problemas críticos.
+4. **Alertas** em tempo real para problemas críticos (o vigia já gera o alerta; falta o canal de aviso, ex.: e-mail/WhatsApp).
 5. **Execução real com governança**: integrações com ferramentas de atendimento e gestão de projetos, sempre após aprovação humana, com trilha de auditoria.
 6. **Medição de impacto**: comparar indicadores antes e depois de cada melhoria.
 

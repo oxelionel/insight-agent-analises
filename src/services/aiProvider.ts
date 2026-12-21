@@ -42,11 +42,13 @@ export const PLANNED_PROVIDERS = [
 ];
 
 export const PLANNED_CONNECTORS: SourceConnector[] = [
-  { id: 'reclame_aqui', label: 'Reclame Aqui', status: 'planejado' },
-  { id: 'meta', label: 'Instagram e Facebook', status: 'planejado' },
-  { id: 'google', label: 'Google Avaliações', status: 'planejado' },
-  { id: 'news', label: 'Agregador de notícias', status: 'planejado' },
-  { id: 'crm', label: 'CRM / Helpdesk interno', status: 'planejado' },
+  { id: 'planilha', label: 'Planilha (CSV/XLSX) — funciona hoje', status: 'demonstrativo' },
+  { id: 'print', label: 'Print/foto com leitura de texto — funciona hoje', status: 'demonstrativo' },
+  { id: 'google', label: 'Google Avaliações — aguardando aprovação do Google e autorização da empresa', status: 'planejado' },
+  { id: 'meta', label: 'Instagram e Facebook — aguardando autorização da empresa e revisão da Meta', status: 'planejado' },
+  { id: 'reclame_aqui', label: 'Reclame Aqui — API oficial paga, contratada pela empresa', status: 'planejado' },
+  { id: 'tiktok', label: 'TikTok — sem API oficial de comentários', status: 'planejado' },
+  { id: 'crm', label: 'CRM / Helpdesk interno — planejado', status: 'planejado' },
 ];
 
 export const activeProvider: AnalysisProvider = localDemoProvider;

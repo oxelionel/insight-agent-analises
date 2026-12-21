@@ -11,7 +11,7 @@ export const PROBLEM_DEFINITIONS: ProblemDefinition[] = [
     id: 'p-demora-atendimento',
     name: 'Demora no atendimento',
     category: 'atendimento',
-    patterns: ['demor', 'esper', 'ninguem retorna', 'ninguem responde', 'sem resposta', 'nao respond', 'visualiz', 'fila', 'horas no chat', 'nao atende'],
+    patterns: ['demor', 'esper', 'ninguem retorna', 'ninguem responde', 'sem resposta', 'nao respond', 'visualiz', 'fila', 'horas no chat', 'nao atende', 'ninguem atende'],
     description: 'Clientes relatam tempo excessivo para obter resposta nos canais de atendimento (chat, WhatsApp e telefone).',
     cause: 'Equipe de atendimento dimensionada para o volume médio, sem triagem automática das demandas mais simples.',
     impact: 'Aumento de abandono no agendamento, avaliações negativas públicas e sobrecarga da equipe com mensagens repetidas.',

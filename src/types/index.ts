@@ -3,6 +3,7 @@
 export type SourceKey =
   | 'reclame_aqui'
   | 'instagram'
+  | 'tiktok'
   | 'facebook'
   | 'google'
   | 'youtube'

@@ -11,3 +11,11 @@ coverage/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Vigia (servidor)
+server/data/
+server/node_modules/
+*.db
+
+# Leitor de print: gerado na montagem a partir dos pacotes instalados
+public/tesseract/

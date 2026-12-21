@@ -6,6 +6,7 @@ import type {
 export const SOURCES: Record<SourceKey, { label: string; color: string; domain: string }> = {
   reclame_aqui: { label: 'Reclame Aqui', color: '#16a34a', domain: 'reclameaqui.demo' },
   instagram: { label: 'Instagram', color: '#db2777', domain: 'instagram.demo' },
+  tiktok: { label: 'TikTok', color: '#111827', domain: 'tiktok.demo' },
   facebook: { label: 'Facebook', color: '#2563eb', domain: 'facebook.demo' },
   google: { label: 'Google Avaliações', color: '#f59e0b', domain: 'avaliacoes.demo' },
   youtube: { label: 'YouTube', color: '#dc2626', domain: 'youtube.demo' },

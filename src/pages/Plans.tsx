@@ -20,7 +20,7 @@ const progressOf = (p: Plan) => (p.steps.length ? Math.round((p.steps.filter((s)
 export default function Plans({ params }: PageProps) {
   const { data, setPlanStatus, updatePlan, deletePlan } = useApp();
   const notify = useToast();
-  const [selectedId, setSelectedId] = useState(params.id ?? data.plans[0]?.id);
+  const [selectedId, setSelectedId] = useState<string | undefined>(params.id ?? data.plans[0]?.id);
   const [view, setView] = useState<'checklist' | 'cronograma'>('checklist');
   const [reviewOpen, setReviewOpen] = useState(false);
   const [execOpen, setExecOpen] = useState(false);

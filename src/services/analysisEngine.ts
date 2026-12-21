@@ -6,7 +6,7 @@
  * (ver services/aiProvider.ts).
  */
 import type {
-  Category, Company, Competitor, Criterion, Manifestation, ManifestationType, Opportunity, Problem,
+  Category, Company, Competitor, Criterion, Manifestation, ManifestationType, Opportunity, Priority, Problem,
   Sentiment, Severity, SourceKey,
 } from '../types';
 import { PROBLEM_DEFINITIONS } from '../data/knowledgeBase';
@@ -71,6 +71,21 @@ export function classifyType(text: string, source: SourceKey, company: string, c
   if (sentiment === 'negativo') return 'reclamacao';
   if (sentiment === 'positivo') return 'elogio';
   return 'neutro';
+}
+
+const URGENT = ['terceira vez', 'segunda vez', 'de novo', 'novamente', 'nunca', 'absurd', 'desisti', 'perdi', 'urgente', 'emergencia', 'sem resposta', 'ninguem responde', 'ninguem retorna', 'horas esperando', 'horas no chat'];
+
+/** Prioridade automática: nota baixa ou sinais de urgência/repetição sobem a prioridade. */
+export function classifyPriority(text: string, sentiment: Sentiment, rating?: number): Priority {
+  if (rating !== undefined && !Number.isNaN(rating)) {
+    if (rating <= 2) return 'alta';
+    if (rating === 3) return 'media';
+    return 'baixa';
+  }
+  if (sentiment === 'positivo') return 'baixa';
+  const n = normalize(text);
+  if (URGENT.some((w) => n.includes(w))) return 'alta';
+  return sentiment === 'negativo' ? 'media' : 'baixa';
 }
 
 /** Retorna os ids de problemas cujos padrões aparecem no texto. */
