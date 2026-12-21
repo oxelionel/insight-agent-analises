@@ -1,7 +1,7 @@
 {
   "name": "insight-agent",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Insight Agent — Plataforma de Inteligência Estratégica (MVP demonstrativo)",
   "type": "module",
   "scripts": {
@@ -13,7 +13,8 @@
     "test:e2e": "node tests/e2e.cjs",
     "test:e2e:import": "node tests/e2e-import.cjs",
     "test:server": "npm --prefix server test",
-    "server": "npm --prefix server start"
+    "server": "npm --prefix server start",
+    "test:e2e:auth": "node tests/e2e-auth.cjs"
   },
   "dependencies": {
     "@tesseract.js-data/por": "^1.0.0",

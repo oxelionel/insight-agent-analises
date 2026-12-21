@@ -99,22 +99,32 @@ test('API HTTP: importar planilha, listar problemas e estado dos conectores', as
   const server = createApp({ db, scheduler });
   await new Promise((resolve) => server.listen(0, resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
+  const headers = { 'content-type': 'application/json', 'x-insight-client': '1' };
   try {
+    // Sem login, dado nenhum sai
+    assert.equal((await fetch(`${base}/api/problemas`)).status, 401);
+
+    const cadastro = await fetch(`${base}/api/auth/cadastro`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ companyName: 'Empresa Teste', name: 'Pessoa Teste', email: 'teste@empresa.local', password: 'senha-de-teste-1' }),
+    });
+    assert.equal(cadastro.status, 201);
+    const cookie = cadastro.headers.get('set-cookie').split(';')[0];
+    const auth = { ...headers, cookie };
+
     const imported = await fetch(`${base}/api/import/planilha`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      method: 'POST', headers: auth,
       body: JSON.stringify({ csv: CSV }),
     }).then((r) => r.json());
     assert.equal(imported.added, 4);
 
     const typed = await fetch(`${base}/api/manifestacoes`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      method: 'POST', headers: auth,
       body: JSON.stringify({ content: 'Ninguém atende o telefone, já liguei cinco vezes.', source: 'google', author: 'Carlos M.', rating: 2 }),
     }).then((r) => r.json());
     assert.equal(typed.added, 1);
 
-    const { problemas } = await fetch(`${base}/api/problemas`).then((r) => r.json());
+    const { problemas } = await fetch(`${base}/api/problemas`, { headers: { cookie } }).then((r) => r.json());
     assert.ok(problemas.some((p) => p.id === 'p-demora-atendimento' && p.count === 4));
 
     const { conectores } = await fetch(`${base}/api/conectores`).then((r) => r.json());

@@ -9,17 +9,17 @@
  */
 import { ingest } from './pipeline.mjs';
 
-export function createScheduler({ db, connectors, intervalMs = 60 * 60 * 1000, logger = console }) {
+export function createScheduler({ db, connectors, intervalMs = 60 * 60 * 1000, logger = console, companyId = null }) {
   let timer = null;
   let running = false;
 
-  async function runOnce() {
+  async function runOnce(runCompanyId = companyId) {
     if (running) return { skipped: true, results: [] };
     running = true;
     const results = [];
     try {
       for (const connector of connectors) {
-        const run = db.prepare('INSERT INTO runs (connector, status) VALUES (?, ?)').run(connector.id, 'rodando');
+        const run = db.prepare('INSERT INTO runs (company_id, connector, status) VALUES (?, ?, ?)').run(runCompanyId, connector.id, 'rodando');
         const runId = Number(run.lastInsertRowid);
         try {
           if (!connector.enabled) {
@@ -29,7 +29,7 @@ export function createScheduler({ db, connectors, intervalMs = 60 * 60 * 1000, l
             continue;
           }
           const { items, note } = await connector.fetchNew();
-          const outcome = ingest(db, items ?? [], connector.label);
+          const outcome = ingest(db, items ?? [], connector.label, runCompanyId);
           db.prepare("UPDATE runs SET finished_at = datetime('now'), status = 'ok', found = ?, added = ?, detail = ? WHERE id = ?")
             .run((items ?? []).length, outcome.added, note ?? '', runId);
           results.push({ connector: connector.id, status: 'ok', found: (items ?? []).length, added: outcome.added, duplicates: outcome.duplicates, alerts: outcome.alerts, note });

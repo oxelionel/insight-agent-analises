@@ -16,12 +16,12 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Recebe linhas cruas [{content, date?, source?, author?, company?, rating?, link?}]
  * e devolve { added, duplicates, ignored, problems, alerts }.
  */
-export function ingest(db, rows, originLabel = 'entrada') {
-  const before = groupProblems(listManifestations(db));
+export function ingest(db, rows, originLabel = 'entrada', companyId = null) {
+  const before = groupProblems(listManifestations(db, { companyId: companyId ?? undefined }));
   const insert = db.prepare(`
     INSERT OR IGNORE INTO manifestations
-      (source, author, date, content, company, category, sentiment, type, priority, rating, link, dedupe_key)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (company_id, source, author, date, content, company, category, sentiment, type, priority, rating, link, dedupe_key)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   let added = 0;
@@ -40,18 +40,20 @@ export function ingest(db, rows, originLabel = 'entrada') {
     const rating = row.rating === undefined || row.rating === null || row.rating === '' ? null : Number(row.rating);
     const c = classify({ content, source, rating });
     const result = insert.run(
-      source, author, date, content, String(row.company ?? ''), c.category, c.sentiment, c.type, c.priority,
+      companyId, source, author, date, content, String(row.company ?? ''), c.category, c.sentiment, c.type, c.priority,
       Number.isNaN(rating) ? null : rating, row.link ? String(row.link) : null,
-      dedupeKey(content, date, author),
+      // A chave de duplicidade leva a empresa na frente: a mesma reclamação
+      // pode existir em duas empresas sem uma bloquear a outra.
+      `${companyId ?? 'sem-empresa'}|${dedupeKey(content, date, author)}`,
     );
     if (Number(result.changes) > 0) added++;
     else duplicates++;
   }
 
-  const problems = groupProblems(listManifestations(db));
+  const problems = groupProblems(listManifestations(db, { companyId: companyId ?? undefined }));
   const alerts = [];
   if (added > 0) {
-    const insertAlert = db.prepare('INSERT INTO alerts (kind, title, detail) VALUES (?, ?, ?)');
+    const insertAlert = db.prepare('INSERT INTO alerts (company_id, kind, title, detail) VALUES (?, ?, ?, ?)');
     for (const p of problems) {
       const prev = before.find((b) => b.id === p.id);
       const isNew = !prev;
@@ -60,7 +62,7 @@ export function ingest(db, rows, originLabel = 'entrada') {
       if ((isNew && p.count >= 2) || (grew && grave)) {
         const title = isNew ? `Problema novo agrupado: ${p.name}` : `Problema grave crescendo: ${p.name}`;
         const detail = `${p.count} manifestações parecidas (gravidade ${p.severity}) via ${originLabel}. Sugestão: ${p.suggestion}`;
-        insertAlert.run(isNew ? 'problema_novo' : 'problema_grave', title, detail);
+        insertAlert.run(companyId, isNew ? 'problema_novo' : 'problema_grave', title, detail);
         alerts.push({ kind: isNew ? 'problema_novo' : 'problema_grave', title, detail });
       }
     }

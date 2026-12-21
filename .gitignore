@@ -19,3 +19,4 @@ server/node_modules/
 
 # Leitor de print: gerado na montagem a partir dos pacotes instalados
 public/tesseract/
+!.env.example

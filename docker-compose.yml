@@ -1,0 +1,23 @@
+# Sobe o Insight Agent inteiro (tela + servidor) com um comando:
+#   docker compose up -d --build
+# Depois abra http://localhost:8787
+services:
+  insight-agent:
+    build: .
+    container_name: insight-agent
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      # Ajuste conforme o .env.example. Atrás de HTTPS, ligue COOKIE_SECURE=1.
+      COOKIE_SECURE: "${COOKIE_SECURE:-0}"
+      RETENTION_DAYS: "${RETENTION_DAYS:-0}"
+      CHECK_INTERVAL_MINUTES: "${CHECK_INTERVAL_MINUTES:-60}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-}"
+    volumes:
+      # O banco (empresas, usuários, manifestações) mora aqui e sobrevive
+      # a reinícios e atualizações da imagem. Faça backup desta pasta.
+      - insight-data:/data
+
+volumes:
+  insight-data:

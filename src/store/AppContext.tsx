@@ -9,10 +9,20 @@ import { buildPlanFromSolution } from '../services/solutionEngine';
 import { getDefinition } from '../data/knowledgeBase';
 import { PLAYBOOKS } from '../services/playbooks';
 import { nowISO, todayISO, uid } from '../utils/format';
+import { api, detectServer, type AuthSession } from '../services/api';
+
+export type AppMode = 'carregando' | 'demo' | 'servidor';
 
 export type NewManifestation = Omit<Manifestation, 'id' | 'demo' | 'status' | 'type'> & { autoClassify: boolean; type?: Manifestation['type'] };
 
 interface AppContextValue {
+  /** demo = sem servidor, dados fictícios neste navegador; servidor = login + dados da empresa no servidor. */
+  mode: AppMode;
+  session: AuthSession | null;
+  login: (email: string, password: string) => Promise<void>;
+  register: (companyName: string, name: string, email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  enterPublicDemo: () => void;
   data: AppData;
   problems: Problem[];
   stats: Stats;
@@ -63,12 +73,88 @@ const emptyData = (settings: Settings): AppData => ({
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(() => storage.load() ?? createDemoData());
+  const [mode, setMode] = useState<AppMode>('carregando');
+  const [session, setSession] = useState<AuthSession | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Descobre o modo: servidor no ar -> login; sem servidor -> demonstração.
   useEffect(() => {
-    storage.save(data);
-  }, [data]);
+    let cancelled = false;
+    (async () => {
+      const forceDemo = new URLSearchParams(window.location.search).has('demo');
+      const hasServer = forceDemo ? false : await detectServer();
+      if (cancelled) return;
+      if (!hasServer) {
+        setMode('demo');
+        return;
+      }
+      const existing = await api.me();
+      if (cancelled) return;
+      if (existing) {
+        await loadServerData(existing);
+      } else {
+        setMode('servidor');
+      }
+    })().catch(() => { if (!cancelled) setMode('demo'); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function loadServerData(auth: AuthSession) {
+    const estado = await api.loadState().catch(() => null);
+    if (estado && estado.version === 1) {
+      setData(estado);
+    } else if (auth.user.isDemo) {
+      // Conta demo começa com os dados fictícios da NovaVia.
+      const demo = createDemoData();
+      demo.settings = { ...demo.settings, userName: auth.user.name, userRole: 'Conta de demonstração' };
+      setData(demo);
+      await api.saveState(demo).catch(() => undefined);
+    } else {
+      // Empresa nova começa vazia, com o nome que ela cadastrou.
+      const empty = emptyData({ userName: auth.user.name, userRole: 'Administrador', animations: true });
+      empty.company.name = auth.company.name;
+      setData(empty);
+      await api.saveState(empty).catch(() => undefined);
+    }
+    setSession(auth);
+    setMode('servidor');
+  }
+
+  // Persistência: demo guarda neste navegador; servidor guarda na empresa.
+  useEffect(() => {
+    if (mode === 'demo') {
+      storage.save(data);
+    } else if (mode === 'servidor' && session) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => {
+        api.saveState(dataRef.current).catch(() => undefined);
+      }, 700);
+    }
+  }, [data, mode, session]);
+
+  const login = async (email: string, password: string) => {
+    const auth = await api.login(email, password);
+    await loadServerData(auth);
+  };
+  const register = async (companyName: string, name: string, email: string, password: string) => {
+    const auth = await api.register(companyName, name, email, password);
+    await loadServerData(auth);
+  };
+  const logout = async () => {
+    await api.logout().catch(() => undefined);
+    setSession(null);
+    setData(storage.load() ?? createDemoData());
+  };
+  const enterPublicDemo = () => {
+    setSession(null);
+    setData(storage.load() ?? createDemoData());
+    setMode('demo');
+  };
 
   const problems = useMemo(() => activeProvider.detectProblems(data.manifestations, data.company.name), [data.manifestations, data.company.name]);
   const stats = useMemo(
@@ -101,6 +187,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     mutate((d) => ({ ...d, activities: [makeActivity(type, description, status, who), ...d.activities] }));
 
   const value: AppContextValue = {
+    mode,
+    session,
+    login,
+    register,
+    logout,
+    enterPublicDemo,
     data,
     problems,
     stats,

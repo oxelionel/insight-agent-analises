@@ -53,4 +53,11 @@ function ocrReaderPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), ocrReaderPlugin()],
   base: './',
+  // Com o servidor ligado (npm run server), a tela de desenvolvimento
+  // conversa com ele em /api — login e dados da empresa funcionam.
+  // Sem servidor, a tela abre sozinha na demonstração pública.
+  server: { proxy: { '/api': 'http://localhost:8787' } },
+  // O preview serve só a demonstração (sem servidor): sem proxy, para a
+  // tela cair no modo demo limpo. Com login, use npm run server (porta 8787).
+  preview: { proxy: {} },
 });

@@ -4,13 +4,14 @@
 
 Plataforma de inteligência estratégica que transforma reclamações, sugestões, avaliações, notícias e informações sobre concorrentes em **oportunidades de melhoria, soluções e planos de implementação** — com autorização humana antes de qualquer execução.
 
-**Versão 1.1 — demonstração funcional.** Os dados de exemplo são fictícios, mas as entradas são reais: dá para importar planilha, mandar print/foto e digitar reclamações, e o sistema classifica e agrupa. A conexão automática com Google, Instagram, Reclame Aqui e TikTok ainda depende de autorização de cada plataforma (ver Limitações).
+**Versão 1.2 — demonstração pública + produto com login.** Sem servidor, a demonstração pública roda com dados fictícios no navegador. Com o servidor ligado (`server/`), há **cadastro e login por empresa, dados separados por empresa** e as entradas reais funcionando: importar planilha, mandar print/foto (lido no navegador, imagem nunca guardada) e digitar reclamações — o sistema classifica e agrupa. A conexão automática com Google, Instagram, Reclame Aqui e TikTok ainda depende de autorização de cada plataforma (ver Limitações).
 
 ## Para quem está avaliando este projeto
 
 - **O que é:** uma plataforma demonstrativa que transforma reclamações e feedbacks de clientes em oportunidades de melhoria, soluções e planos de ação — sempre com aprovação humana antes de executar qualquer coisa.
 - **Problema que resolve:** empresas recebem críticas e sugestões espalhadas por vários canais e quase nunca transformam isso em decisão. Aqui, esse caminho inteiro fica visível numa tela só.
 - **Como testar em 1 minuto:** abra a demonstração, vá em *Monitoramento* e importe o arquivo `docs/exemplo-reclamacoes.csv` (ou mande um print de uma reclamação, ou digite uma). O sistema classifica, tira as repetidas e agrupa as parecidas em problemas com sugestão de melhoria — depois é só seguir para oportunidade, solução e plano.
+- **Conta de teste (com servidor):** `demo@insightagent.local` · senha `Demo@2026` — empresa de demonstração com dados fictícios, separada das empresas reais. Ou cadastre a sua empresa na própria tela de login.
 - **Demonstração no ar:** [COLAR LINK AQUI]
 - **Vídeo de apresentação:** [COLAR LINK AQUI]
 - **Transparência:** os dados de exemplo são fictícios e a análise usa regras e palavras-chave locais (sem IA externa). A coleta automática nas plataformas ainda não está ligada porque cada uma exige autorização própria (Google aprova o projeto, Meta revisa o aplicativo, Reclame Aqui cobra pela API, TikTok não tem API oficial de comentários) — o servidor "vigia" que fará as rondas já existe em `server/`, com o estado honesto de cada fonte. O que este projeto prova é a construção do produto: interface, importação real, leitura de print, regras de negócio, testes automatizados e exportação de relatórios/apresentações.
@@ -73,7 +74,7 @@ O sistema atende empresas de qualquer segmento (educação, saúde, comércio, t
 | **Histórico** | Auditoria de todas as ações em linha do tempo, com filtros por tipo, status, responsável e texto. |
 | **Configurações** | Perfil, animações, backup/importação em JSON, restauração dos dados demonstrativos e visão da camada de provedores e integrações futuras. |
 
-Recursos gerais: busca global, notificações, modais, mensagens de sucesso e erro, estados vazios, persistência em `localStorage` e layout responsivo (desktop e tablet).
+Recursos gerais: busca global, notificações, modais, mensagens de sucesso e erro, estados vazios e layout responsivo (desktop e tablet). **Dois modos, sempre indicados no topo da tela:** demonstração pública (dados fictícios no `localStorage` deste navegador) e conta da empresa (login, dados no servidor separados por empresa).
 
 ### Autorização humana
 
@@ -93,27 +94,47 @@ Na tela **Monitoramento** há três caminhos, todos funcionando:
 
 ![Tela de Monitoramento](docs/screenshots/03-monitoramento.png)
 
-### O vigia (servidor em `server/`)
+### O servidor (login, empresas e o vigia — `server/`)
 
-Além do aplicativo no navegador, há um servidor mínimo em Node com banco SQLite: guarda as manifestações, importa planilha/texto pelos mesmos caminhos (dedupe → classificação → agrupamento → alerta de problema novo/grave) e faz **rondas periódicas** perguntando a cada fonte ligada se chegou reclamação nova. Hoje nenhuma fonte real está ligada — cada conector declara o que falta para ligar (aprovação do Google, autorização + revisão da Meta, API paga do Reclame Aqui; TikTok sem API oficial de comentários) e uma fonte simulada, marcada como demonstração, permite testar as rondas. Detalhes e como rodar: [`server/README.md`](server/README.md).
+Servidor em Node com banco SQLite, sem framework: **cadastro e login de empresa** (senha com hash forte scrypt, sessão em cookie protegido, bloqueio após tentativas erradas), **separação real por empresa** (toda rota de dados exige login e filtra pela empresa — provado em teste automatizado), exportação e exclusão de dados e auditoria (LGPD, ver [`PRIVACIDADE.md`](PRIVACIDADE.md) e [`TERMOS.md`](TERMOS.md)), retenção configurável e o **vigia**: importa planilha/texto pelos mesmos caminhos (dedupe → classificação → agrupamento → alerta de problema novo/grave) e faz **rondas periódicas** nas fontes. Hoje nenhuma fonte real está ligada — cada conector declara o que falta para ligar (aprovação do Google, autorização + revisão da Meta, API paga do Reclame Aqui; TikTok sem API oficial de comentários) e uma fonte simulada, marcada como demonstração, permite testar as rondas. O servidor também entrega a tela pronta, então produto inteiro roda num endereço só. Detalhes: [`server/README.md`](server/README.md); para deixar ligado 24h com HTTPS: [`HOSPEDAGEM.md`](HOSPEDAGEM.md).
 
 ## Como executar localmente
 
-Pré-requisito: **Node.js 20+**.
+Pré-requisito: **Node.js 22.5+** (recomendado 24).
+
+**Só a demonstração pública** (dados fictícios, sem login):
 
 ```bash
 npm install
 npm run dev        # abre em http://localhost:5173
 ```
 
-Testes: `npm run typecheck`, `npm run test:e2e` (fluxo completo), `npm run test:e2e:import` (planilha + print) e `npm run test:server` (vigia). O vigia sobe com `npm run server` (Node 22.5+; ver `server/README.md`).
-
-Build de produção:
+**Produto completo, com login e empresas** (tela + servidor):
 
 ```bash
-npm run build      # gera dist/
-npm run preview
+npm install
+npm run build      # monta a tela em dist/
+cd server && npm install && cd ..
+npm run server     # abre em http://localhost:8787 — tela e API juntas
 ```
+
+Abra `http://localhost:8787`, entre com a conta de teste
+(`demo@insightagent.local` / `Demo@2026`) ou cadastre sua empresa.
+Para desenvolver a tela com login, deixe `npm run server` rodando num
+terminal e `npm run dev` em outro — a tela de desenvolvimento conversa
+com o servidor automaticamente.
+
+**Com Docker** (do jeito que iria para um servidor 24h):
+
+```bash
+docker compose up -d --build   # http://localhost:8787
+```
+
+Testes: `npm run typecheck`, `npm run test:e2e` (fluxo completo na
+demonstração, 45 verificações), `npm run test:e2e:import` (planilha +
+print, 13), `npm run test:server` (servidor: login, isolamento entre
+empresas, LGPD e vigia) e `npm run test:e2e:auth` (login na tela, com o
+servidor ligado).
 
 ### Alternativa sem servidor (arquivo único)
 
@@ -227,7 +248,7 @@ Todos os registros são identificados como demonstrativos. Nenhuma avaliação, 
 - **Sem coleta automática nas plataformas (ainda)**: Google exige aprovação do projeto e autorização da empresa dona do perfil; Instagram/Facebook exigem autorização da conta profissional e, para atender terceiros, revisão da Meta; a API do Reclame Aqui é paga por empresa; o TikTok não oferece API oficial de comentários. Por isso nada é raspado por fora das regras (sem scraping): hoje as reclamações entram por planilha, print/foto ou digitação, e o vigia em `server/` já faz as rondas esperando essas autorizações.
 - **Sem modelo de IA externo**: a análise usa regras e base de conhecimento locais. Textos muito diferentes dos padrões conhecidos podem não ser agrupados.
 - **Execução simulada**: “executar melhoria” apenas atualiza status e histórico; nada é alterado em sistemas externos, nenhuma mensagem é enviada e nada é publicado.
-- **Persistência**: no aplicativo, os dados ficam no navegador (localStorage); o vigia em `server/` já guarda em SQLite, mas ainda não há usuários, login nem separação por empresa, e ele precisa de hospedagem 24h para acompanhar críticas novas sozinho.
+- **Persistência**: na demonstração pública, os dados fictícios ficam no navegador (localStorage). Com o servidor, há login e separação por empresa em SQLite; para acompanhar críticas novas sozinho, ele precisa de hospedagem 24h (guia em `HOSPEDAGEM.md` — nenhum serviço externo foi contratado por este projeto). Um usuário por empresa por enquanto (sem convites/equipe) e sem recuperação de senha por e-mail.
 - **PDF** depende do diálogo de impressão do navegador (“Salvar como PDF”).
 - Valores financeiros, notas de concorrentes e indicadores são estimativas demonstrativas.
 
@@ -235,7 +256,7 @@ Todos os registros são identificados como demonstrativos. Nenhuma avaliação, 
 
 O MVP demonstra o conceito. Integrações externas e execução real fazem parte de versões futuras:
 
-1. **Empresa piloto + hospedagem 24h** do vigia, com login, separação por empresa e política de privacidade (LGPD).
+1. **Empresa piloto + hospedagem 24h** (login, separação por empresa, privacidade/LGPD e Docker já prontos; falta escolher onde hospedar e uma empresa piloto).
 2. **Conectores de fontes** autorizados, nesta ordem: Google Business Profile (aprovação do projeto + empresa piloto), Instagram/Facebook (autorização + revisão da Meta), Reclame Aqui (API paga), CRM/helpdesk. TikTok só quando houver API oficial de comentários.
 3. **Modelos de IA**: classificação semântica com LLM, agrupamento por *embeddings*, redação assistida de soluções e relatórios — implementando `AnalysisProvider`.
 4. **Alertas** em tempo real para problemas críticos (o vigia já gera o alerta; falta o canal de aviso, ex.: e-mail/WhatsApp).
